@@ -3,98 +3,137 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>เกมไพ่ 3 กอง - Three Pile Card Game</title>
+    <title>เกมไพ่ 3 กอง (ป๊อกเด้ง) - Pok Deng Game</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>🎴 เกมไพ่ 3 กอง</h1>
+            <h1>🎴 เกมไพ่ 3 กอง (ป๊อกเด้ง)</h1>
             <div class="game-info">
-                <div class="score-board">
-                    <span>คะแนน: <span id="score">0</span></span>
-                    <span>การเคลื่อนที่: <span id="moves">0</span></span>
+                <div class="money-display">
+                    <span class="money-label">💰 เงินของคุณ:</span>
+                    <span id="playerMoney" class="money-amount">100,000</span>
+                    <span class="currency">บาท</span>
                 </div>
-                <button id="newGameBtn" class="btn btn-primary">เกมใหม่</button>
+                <button id="resetMoneyBtn" class="btn btn-secondary">รีเซ็ตเงิน</button>
             </div>
         </header>
 
         <main>
-            <!-- พื้นที่เกม -->
-            <div class="game-board">
-                <!-- กองไพ่หลัก (Deck) -->
-                <div class="deck-area">
-                    <div id="deck" class="card-pile deck">
-                        <div class="pile-label">กองไพ่</div>
-                        <div id="deckCards" class="cards-container"></div>
-                        <div class="deck-count"><span id="deckCount">52</span> ใบ</div>
+            <!-- Betting Area -->
+            <div id="bettingArea" class="betting-area">
+                <h2>💵 วางเดิมพัน</h2>
+                <div class="bet-controls">
+                    <div class="bet-input-group">
+                        <label for="betAmount">จำนวนเงินเดิมพัน:</label>
+                        <input type="number" id="betAmount" min="1000" step="1000" value="1000" />
+                        <span class="currency">บาท</span>
+                    </div>
+                    <div class="bet-buttons">
+                        <button class="btn btn-bet" data-amount="1000">1,000</button>
+                        <button class="btn btn-bet" data-amount="5000">5,000</button>
+                        <button class="btn btn-bet" data-amount="10000">10,000</button>
+                        <button class="btn btn-bet" data-amount="50000">50,000</button>
+                    </div>
+                    <button id="placeBetBtn" class="btn btn-primary btn-large">วางเดิมพันและเริ่มเกม</button>
+                </div>
+                <div class="current-bet">
+                    <span>เดิมพันปัจจุบัน: <span id="currentBet">0</span> บาท</span>
+                </div>
+            </div>
+
+            <!-- Game Board -->
+            <div id="gameBoard" class="game-board" style="display: none;">
+                <!-- Dealer Area -->
+                <div class="player-area dealer-area">
+                    <div class="player-header">
+                        <h3>🤖 เจ้ามือ (AI)</h3>
+                        <div class="hand-info">
+                            <span class="hand-type" id="dealerHandType">-</span>
+                            <span class="hand-score">แต้ม: <span id="dealerScore">?</span></span>
+                        </div>
+                    </div>
+                    <div id="dealerCards" class="card-area">
+                        <!-- Dealer cards will be displayed here -->
                     </div>
                 </div>
 
-                <!-- 3 กองไพ่หลัก -->
-                <div class="piles-area">
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กอง 1</div>
-                        <div id="pile1" class="card-pile pile" data-pile="1">
-                            <div class="pile-placeholder">+</div>
+                <!-- Player Area -->
+                <div class="player-area player-area-main">
+                    <div class="player-header">
+                        <h3>👤 คุณ (ผู้เล่น)</h3>
+                        <div class="hand-info">
+                            <span class="hand-type" id="playerHandType">-</span>
+                            <span class="hand-score">แต้ม: <span id="playerScore">?</span></span>
                         </div>
                     </div>
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กอง 2</div>
-                        <div id="pile2" class="card-pile pile" data-pile="2">
-                            <div class="pile-placeholder">+</div>
-                        </div>
-                    </div>
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กอง 3</div>
-                        <div id="pile3" class="card-pile pile" data-pile="3">
-                            <div class="pile-placeholder">+</div>
-                        </div>
+                    <div id="playerCards" class="card-area">
+                        <!-- Player cards will be displayed here -->
                     </div>
                 </div>
 
-                <!-- กองทิ้ง (Foundation) -->
-                <div class="foundation-area">
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กองทิ้ง ♠</div>
-                        <div id="foundation-spades" class="card-pile foundation" data-suit="spades">
-                            <div class="foundation-placeholder">♠</div>
-                        </div>
-                    </div>
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กองทิ้ง ♥</div>
-                        <div id="foundation-hearts" class="card-pile foundation" data-suit="hearts">
-                            <div class="foundation-placeholder">♥</div>
-                        </div>
-                    </div>
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กองทิ้ง ♣</div>
-                        <div id="foundation-clubs" class="card-pile foundation" data-suit="clubs">
-                            <div class="foundation-placeholder">♣</div>
-                        </div>
-                    </div>
-                    <div class="pile-wrapper">
-                        <div class="pile-label">กองทิ้ง ♦</div>
-                        <div id="foundation-diamonds" class="card-pile foundation" data-suit="diamonds">
-                            <div class="foundation-placeholder">♦</div>
-                        </div>
+                <!-- Game Controls -->
+                <div class="game-controls">
+                    <button id="drawCardBtn" class="btn btn-primary" style="display: none;">จั่วไพ่ใบที่ 3</button>
+                    <button id="standBtn" class="btn btn-warning" style="display: none;">อยู่ (ไม่จั่ว)</button>
+                    <button id="newRoundBtn" class="btn btn-success" style="display: none;">เล่นรอบใหม่</button>
+                </div>
+
+                <!-- Result Display -->
+                <div id="resultArea" class="result-area" style="display: none;">
+                    <div class="result-content">
+                        <h2 id="resultTitle">-</h2>
+                        <p id="resultMessage">-</p>
+                        <p id="resultMoney" class="result-money">-</p>
                     </div>
                 </div>
             </div>
 
-            <!-- ข้อความสถานะเกม -->
+            <!-- Game Status Messages -->
             <div id="gameStatus" class="game-status"></div>
         </main>
 
         <footer>
             <div class="rules">
-                <h3>📋 วิธีเล่น</h3>
-                <ul>
-                    <li>คลิกกองไพ่เพื่อแจกไพ่ไปยัง 3 กอง</li>
-                    <li>เรียงไพ่จาก A ถึง K ในกองทิ้งตามสีไพ่</li>
-                    <li>ย้ายไพ่ระหว่างกองได้ (ต้องเป็นสีสลับและลดค่า)</li>
-                    <li>ชนะเกมเมื่อย้ายไพ่ทั้งหมดไปกองทิ้งได้</li>
-                </ul>
+                <h3>📋 กฎการเล่นป๊อกเด้ง</h3>
+                <div class="rules-content">
+                    <div class="rules-section">
+                        <h4>🎯 วัตถุประสงค์</h4>
+                        <p>เทียบแต้มไพ่กับเจ้ามือ ใครได้แต้มสูงกว่าหรือมีไพ่พิเศษชนะ</p>
+                    </div>
+                    <div class="rules-section">
+                        <h4>📊 การนับแต้ม</h4>
+                        <ul>
+                            <li><strong>A</strong> = 1 แต้ม</li>
+                            <li><strong>2-9</strong> = ตามหน้าไพ่</li>
+                            <li><strong>10, J, Q, K</strong> = 0 แต้ม</li>
+                            <li>นับ<strong>หลักหน่วย</strong>ของผลรวม (เช่น 7+8=15 → แต้ม 5)</li>
+                        </ul>
+                    </div>
+                    <div class="rules-section">
+                        <h4>🎴 ไพ่พิเศษ (เรียงลำดับจากมากไปน้อย)</h4>
+                        <ul>
+                            <li><strong>ป๊อก 9</strong> - ไพ่ 2 ใบแรกรวมได้ 9 แต้ม (จ่าย 2 เท่า)</li>
+                            <li><strong>ป๊อก 8</strong> - ไพ่ 2 ใบแรกรวมได้ 8 แต้ม (จ่าย 2 เท่า)</li>
+                            <li><strong>สามตัว</strong> - ไพ่ 3 ใบเลขเดียวกัน (จ่าย 5 เท่า)</li>
+                            <li><strong>เรียง</strong> - ไพ่ 3 ใบเรียงกัน เช่น 3-4-5 (จ่าย 3 เท่า)</li>
+                            <li><strong>ผี/โพดำ</strong> - ไพ่ 3 ใบสีเดียวกัน (จ่าย 3 เท่า)</li>
+                            <li><strong>แต้มธรรมดา</strong> - เทียบแต้มปกติ (จ่าย 1 เท่า)</li>
+                        </ul>
+                    </div>
+                    <div class="rules-section">
+                        <h4>🎮 วิธีเล่น</h4>
+                        <ol>
+                            <li>วางเดิมพันจำนวนที่ต้องการ (ขั้นต่ำ 1,000 บาท)</li>
+                            <li>กดปุ่ม "วางเดิมพันและเริ่มเกม"</li>
+                            <li>คุณและเจ้ามือจะได้ไพ่คนละ 2 ใบ</li>
+                            <li>ถ้าไม่ได้ "ป๊อก" สามารถเลือก "จั่วไพ่ใบที่ 3" หรือ "อยู่"</li>
+                            <li>เจ้ามือจะตัดสินใจจั่วหรือไม่อัตโนมัติ</li>
+                            <li>เปิดไพ่เทียบกัน ใครแต้มสูงกว่าหรือมีไพ่พิเศษชนะ</li>
+                        </ol>
+                    </div>
+                </div>
             </div>
         </footer>
     </div>

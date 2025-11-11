@@ -1,392 +1,370 @@
 /**
- * game.js - Three Pile Card Game Logic
- * Main game controller and UI interaction handler
+ * game.js - Pok Deng Game Logic
+ * Main game controller with betting system and AI dealer
  */
 
-class ThreePileGame {
+class PokDengGame {
     constructor() {
         this.deck = null;
-        this.piles = {
-            pile1: [],
-            pile2: [],
-            pile3: []
-        };
-        this.foundations = {
-            spades: [],
-            hearts: [],
-            clubs: [],
-            diamonds: []
-        };
-        this.score = 0;
-        this.moves = 0;
-        this.selectedCard = null;
-        this.draggedCard = null;
-        this.dragSource = null;
+        this.playerHand = new Hand();
+        this.dealerHand = new Hand();
+        this.playerMoney = 100000;
+        this.currentBet = 0;
+        this.gameState = 'betting'; // betting, dealing, player-turn, dealer-turn, showdown, game-over
 
         this.init();
     }
 
     init() {
+        this.loadMoney();
         this.setupEventListeners();
-        this.newGame();
+        this.updateMoneyDisplay();
+    }
+
+    loadMoney() {
+        const savedMoney = localStorage.getItem('pokDengMoney');
+        if (savedMoney) {
+            this.playerMoney = parseInt(savedMoney);
+        }
+    }
+
+    saveMoney() {
+        localStorage.setItem('pokDengMoney', this.playerMoney.toString());
     }
 
     setupEventListeners() {
-        // New Game button
-        document.getElementById('newGameBtn').addEventListener('click', () => this.newGame());
+        // Money reset button
+        document.getElementById('resetMoneyBtn').addEventListener('click', () => this.resetMoney());
 
-        // Deck click to deal cards
-        document.getElementById('deck').addEventListener('click', () => this.dealCards());
-
-        // Setup drag and drop for piles
-        this.setupDragAndDrop();
-    }
-
-    setupDragAndDrop() {
-        const piles = document.querySelectorAll('.pile, .foundation');
-
-        piles.forEach(pile => {
-            pile.addEventListener('dragover', (e) => this.handleDragOver(e));
-            pile.addEventListener('drop', (e) => this.handleDrop(e));
-            pile.addEventListener('dragleave', (e) => this.handleDragLeave(e));
-            pile.addEventListener('click', (e) => this.handlePileClick(e));
+        // Bet amount quick buttons
+        document.querySelectorAll('.btn-bet').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const amount = parseInt(e.target.dataset.amount);
+                document.getElementById('betAmount').value = amount;
+                this.updateCurrentBet();
+            });
         });
+
+        // Bet amount input
+        document.getElementById('betAmount').addEventListener('input', () => {
+            this.updateCurrentBet();
+        });
+
+        // Place bet and start game
+        document.getElementById('placeBetBtn').addEventListener('click', () => this.placeBet());
+
+        // Player actions
+        document.getElementById('drawCardBtn').addEventListener('click', () => this.playerDrawCard());
+        document.getElementById('standBtn').addEventListener('click', () => this.playerStand());
+        document.getElementById('newRoundBtn').addEventListener('click', () => this.newRound());
     }
 
-    newGame() {
-        // Reset game state
-        this.deck = new Deck();
-        this.deck.shuffle();
-
-        this.piles = {
-            pile1: [],
-            pile2: [],
-            pile3: []
-        };
-
-        this.foundations = {
-            spades: [],
-            hearts: [],
-            clubs: [],
-            diamonds: []
-        };
-
-        this.score = 0;
-        this.moves = 0;
-        this.selectedCard = null;
-
-        // Update UI
-        this.updateScore();
-        this.updateMoves();
-        this.updateDeckCount();
-        this.clearAllPiles();
-        this.clearGameStatus();
-
-        // Deal initial cards
-        this.dealInitialCards();
+    updateMoneyDisplay() {
+        document.getElementById('playerMoney').textContent = this.formatMoney(this.playerMoney);
     }
 
-    dealInitialCards() {
-        // Deal one card to each pile
-        for (let i = 1; i <= 3; i++) {
-            if (!this.deck.isEmpty()) {
-                const card = this.deck.draw();
-                card.faceUp = true;
-                this.piles[`pile${i}`].push(card);
-            }
+    formatMoney(amount) {
+        return amount.toLocaleString('th-TH');
+    }
+
+    updateCurrentBet() {
+        const betInput = document.getElementById('betAmount');
+        let betAmount = parseInt(betInput.value) || 0;
+
+        // Ensure bet is at least 1000
+        if (betAmount < 1000) {
+            betAmount = 1000;
+            betInput.value = 1000;
         }
 
-        this.renderPiles();
-        this.updateDeckCount();
+        // Ensure bet doesn't exceed player money
+        if (betAmount > this.playerMoney) {
+            betAmount = this.playerMoney;
+            betInput.value = betAmount;
+        }
+
+        document.getElementById('currentBet').textContent = this.formatMoney(betAmount);
     }
 
-    dealCards() {
-        if (this.deck.isEmpty()) {
-            this.showStatus('กองไพ่หมดแล้ว!', 'error');
+    resetMoney() {
+        if (confirm('คุณต้องการรีเซ็ตเงินกลับเป็น 100,000 บาทใช่หรือไม่?')) {
+            this.playerMoney = 100000;
+            this.saveMoney();
+            this.updateMoneyDisplay();
+            this.showStatus('รีเซ็ตเงินเรียบร้อย!', 'success');
+        }
+    }
+
+    placeBet() {
+        const betAmount = parseInt(document.getElementById('betAmount').value) || 0;
+
+        if (betAmount < 1000) {
+            this.showStatus('กรุณาวางเดิมพันอย่างน้อย 1,000 บาท', 'error');
             return;
         }
 
-        // Deal one card to each pile
-        let dealt = false;
-        for (let i = 1; i <= 3; i++) {
-            if (!this.deck.isEmpty()) {
-                const card = this.deck.draw();
-                card.faceUp = true;
-                this.piles[`pile${i}`].push(card);
-                dealt = true;
-            }
+        if (betAmount > this.playerMoney) {
+            this.showStatus('เงินของคุณไม่พอ!', 'error');
+            return;
         }
 
-        if (dealt) {
-            this.renderPiles();
-            this.updateDeckCount();
-            this.moves++;
-            this.updateMoves();
-            this.clearGameStatus();
-
-            // Check if game is stuck
-            setTimeout(() => this.checkGameState(), 500);
-        }
+        this.currentBet = betAmount;
+        this.startNewGame();
     }
 
-    handlePileClick(e) {
-        const card = e.target.closest('.card');
-        if (!card) return;
+    startNewGame() {
+        // Initialize new game
+        this.deck = new Deck();
+        this.deck.shuffle();
+        this.playerHand.clear();
+        this.dealerHand.clear();
 
-        const pile = e.target.closest('.pile, .foundation');
-        if (!pile) return;
+        // Hide betting area, show game board
+        document.getElementById('bettingArea').style.display = 'none';
+        document.getElementById('gameBoard').style.display = 'block';
 
-        // Toggle selection
-        if (this.selectedCard && this.selectedCard.element === card) {
-            this.deselectCard();
+        // Clear previous cards
+        document.getElementById('playerCards').innerHTML = '';
+        document.getElementById('dealerCards').innerHTML = '';
+        document.getElementById('resultArea').style.display = 'none';
+
+        this.gameState = 'dealing';
+        this.dealInitialCards();
+    }
+
+    async dealInitialCards() {
+        this.showStatus('กำลังแจกไพ่...', 'info');
+
+        // Deal 2 cards to player
+        for (let i = 0; i < 2; i++) {
+            await this.sleep(500);
+            const card = this.deck.draw();
+            this.playerHand.addCard(card);
+            this.renderCard(card, 'playerCards');
+        }
+
+        // Deal 2 cards to dealer (face down)
+        for (let i = 0; i < 2; i++) {
+            await this.sleep(500);
+            const card = this.deck.draw();
+            this.dealerHand.addCard(card);
+            this.renderCard(card, 'dealerCards', true);
+        }
+
+        await this.sleep(500);
+        this.updateHandInfo();
+        this.checkInitialHands();
+    }
+
+    renderCard(card, containerId, faceDown = false) {
+        const container = document.getElementById(containerId);
+        const cardElement = card.createCardElement(faceDown);
+        container.appendChild(cardElement);
+    }
+
+    async checkInitialHands() {
+        // Check for Pok (8 or 9 with 2 cards)
+        const playerPok = this.playerHand.isPok;
+        const dealerPok = this.dealerHand.isPok;
+
+        if (playerPok || dealerPok) {
+            // Reveal dealer cards
+            await this.revealDealerCards();
+            this.gameState = 'showdown';
+            await this.sleep(1000);
+            this.showdown();
         } else {
-            this.selectCard(card, pile);
+            // Player's turn to decide
+            this.gameState = 'player-turn';
+            this.showPlayerActions();
         }
     }
 
-    selectCard(cardElement, sourcePile) {
-        this.deselectCard();
-
-        const suit = cardElement.dataset.suit;
-        const rank = cardElement.dataset.rank;
-
-        // Find the card object
-        const pileId = sourcePile.id;
-        let foundCard = null;
-        let sourceArray = null;
-
-        // Check in piles
-        for (let pileName in this.piles) {
-            const pile = this.piles[pileName];
-            const card = pile[pile.length - 1]; // Only top card can be selected
-            if (card && card.suit === suit && card.rank === rank) {
-                foundCard = card;
-                sourceArray = pile;
-                break;
-            }
-        }
-
-        // Check in foundations
-        if (!foundCard) {
-            for (let foundationSuit in this.foundations) {
-                const foundation = this.foundations[foundationSuit];
-                const card = foundation[foundation.length - 1];
-                if (card && card.suit === suit && card.rank === rank) {
-                    foundCard = card;
-                    sourceArray = foundation;
-                    break;
-                }
-            }
-        }
-
-        if (foundCard && sourceArray && sourceArray[sourceArray.length - 1] === foundCard) {
-            this.selectedCard = foundCard;
-            this.dragSource = sourceArray;
-            cardElement.classList.add('selected');
-        }
+    showPlayerActions() {
+        this.showStatus('คุณต้องการจั่วไพ่ใบที่ 3 หรือไม่?', 'info');
+        document.getElementById('drawCardBtn').style.display = 'inline-block';
+        document.getElementById('standBtn').style.display = 'inline-block';
     }
 
-    deselectCard() {
-        if (this.selectedCard && this.selectedCard.element) {
-            this.selectedCard.element.classList.remove('selected');
-        }
-        this.selectedCard = null;
-        this.dragSource = null;
+    async playerDrawCard() {
+        document.getElementById('drawCardBtn').style.display = 'none';
+        document.getElementById('standBtn').style.display = 'none';
+
+        this.showStatus('คุณจั่วไพ่ใบที่ 3', 'info');
+        await this.sleep(500);
+
+        const card = this.deck.draw();
+        this.playerHand.addCard(card);
+        this.renderCard(card, 'playerCards');
+
+        await this.sleep(500);
+        this.updateHandInfo();
+        this.dealerTurn();
     }
 
-    handleDragOver(e) {
-        e.preventDefault();
-        e.currentTarget.classList.add('drag-over');
+    async playerStand() {
+        document.getElementById('drawCardBtn').style.display = 'none';
+        document.getElementById('standBtn').style.display = 'none';
+
+        this.showStatus('คุณอยู่ (ไม่จั่ว)', 'info');
+        await this.sleep(1000);
+        this.dealerTurn();
     }
 
-    handleDragLeave(e) {
-        e.currentTarget.classList.remove('drag-over');
-    }
+    async dealerTurn() {
+        this.gameState = 'dealer-turn';
+        this.showStatus('เจ้ามือกำลังตัดสินใจ...', 'info');
 
-    handleDrop(e) {
-        e.preventDefault();
-        const target = e.currentTarget;
-        target.classList.remove('drag-over');
+        await this.sleep(1000);
 
-        if (!this.selectedCard) return;
+        // Reveal dealer cards
+        await this.revealDealerCards();
 
-        // Determine target pile
-        if (target.classList.contains('pile')) {
-            const pileNum = target.dataset.pile;
-            this.moveCardToPile(pileNum);
-        } else if (target.classList.contains('foundation')) {
-            const suit = target.dataset.suit;
-            this.moveCardToFoundation(suit);
-        }
-    }
+        // AI Logic for dealer
+        const dealerScore = this.dealerHand.score;
+        const shouldDraw = this.dealerShouldDraw();
 
-    moveCardToPile(targetPileNum) {
-        if (!this.selectedCard || !this.dragSource) return;
+        if (shouldDraw) {
+            await this.sleep(1000);
+            this.showStatus('เจ้ามือจั่วไพ่ใบที่ 3', 'info');
+            await this.sleep(500);
 
-        const targetPile = this.piles[`pile${targetPileNum}`];
-        const topCard = targetPile[targetPile.length - 1];
+            const card = this.deck.draw();
+            this.dealerHand.addCard(card);
+            this.renderCard(card, 'dealerCards');
 
-        // Check if move is valid
-        if (!topCard || this.selectedCard.canPlaceOn(topCard)) {
-            // Remove from source
-            const cardIndex = this.dragSource.indexOf(this.selectedCard);
-            if (cardIndex !== -1 && cardIndex === this.dragSource.length - 1) {
-                this.dragSource.splice(cardIndex, 1);
-
-                // Add to target
-                targetPile.push(this.selectedCard);
-
-                this.moves++;
-                this.score += 5;
-                this.updateScore();
-                this.updateMoves();
-                this.renderPiles();
-                this.deselectCard();
-                this.showStatus('เคลื่อนที่สำเร็จ! +5 คะแนน', 'success');
-
-                setTimeout(() => this.clearGameStatus(), 2000);
-            }
+            await this.sleep(500);
+            this.updateHandInfo();
         } else {
-            this.showStatus('ไม่สามารถวางไพ่ได้! ต้องสีสลับและลดค่า', 'error');
-            setTimeout(() => this.clearGameStatus(), 2000);
+            this.showStatus('เจ้ามืออยู่ (ไม่จั่ว)', 'info');
+            await this.sleep(1000);
+        }
+
+        this.gameState = 'showdown';
+        await this.sleep(1000);
+        this.showdown();
+    }
+
+    dealerShouldDraw() {
+        const dealerScore = this.dealerHand.score;
+        const playerScore = this.playerHand.score;
+
+        // Simple AI: Draw if score < 5, or if player score is higher
+        if (dealerScore < 4) return true;
+        if (dealerScore < 6 && playerScore >= dealerScore) return true;
+        return false;
+    }
+
+    async revealDealerCards() {
+        const dealerCardsContainer = document.getElementById('dealerCards');
+        const cardElements = dealerCardsContainer.querySelectorAll('.card.face-down');
+
+        for (let i = 0; i < cardElements.length; i++) {
+            await this.sleep(300);
+            this.dealerHand.cards[i].flip();
+        }
+
+        await this.sleep(700);
+        this.updateHandInfo();
+    }
+
+    updateHandInfo() {
+        // Update player hand info
+        document.getElementById('playerScore').textContent = this.playerHand.score;
+        document.getElementById('playerHandType').textContent = this.playerHand.handTypeText;
+
+        // Update dealer hand info (only if cards are revealed)
+        if (this.gameState !== 'dealing' && this.gameState !== 'player-turn') {
+            document.getElementById('dealerScore').textContent = this.dealerHand.score;
+            document.getElementById('dealerHandType').textContent = this.dealerHand.handTypeText;
         }
     }
 
-    moveCardToFoundation(targetSuit) {
-        if (!this.selectedCard || !this.dragSource) return;
+    showdown() {
+        const comparison = this.playerHand.compareWith(this.dealerHand);
+        const resultArea = document.getElementById('resultArea');
+        const resultTitle = document.getElementById('resultTitle');
+        const resultMessage = document.getElementById('resultMessage');
+        const resultMoney = document.getElementById('resultMoney');
 
-        const foundation = this.foundations[targetSuit];
-        const topCard = foundation[foundation.length - 1];
+        let title, message, moneyChange, resultClass;
 
-        // Check if move is valid
-        if (this.selectedCard.canPlaceOnFoundation(topCard)) {
-            // Remove from source
-            const cardIndex = this.dragSource.indexOf(this.selectedCard);
-            if (cardIndex !== -1 && cardIndex === this.dragSource.length - 1) {
-                this.dragSource.splice(cardIndex, 1);
+        if (comparison > 0) {
+            // Player wins
+            const payout = this.playerHand.payout;
+            moneyChange = this.currentBet * payout;
+            this.playerMoney += moneyChange;
 
-                // Add to foundation
-                foundation.push(this.selectedCard);
+            title = '🎉 คุณชนะ! 🎉';
+            message = `${this.playerHand.handTypeText} ชนะ ${this.dealerHand.handTypeText}`;
+            resultClass = 'win';
 
-                this.moves++;
-                this.score += 10;
-                this.updateScore();
-                this.updateMoves();
-                this.renderPiles();
-                this.renderFoundations();
-                this.deselectCard();
-                this.showStatus('วางกองทิ้งสำเร็จ! +10 คะแนน', 'success');
+            // Highlight winning cards
+            this.highlightCards('playerCards', 'winning');
+        } else if (comparison < 0) {
+            // Dealer wins
+            const payout = this.dealerHand.payout;
+            moneyChange = this.currentBet * payout;
+            this.playerMoney -= moneyChange;
 
-                setTimeout(() => this.clearGameStatus(), 2000);
+            title = '😢 คุณแพ้';
+            message = `${this.dealerHand.handTypeText} ชนะ ${this.playerHand.handTypeText}`;
+            resultClass = 'lose';
 
-                // Check for win
-                this.checkWinCondition();
-            }
+            // Highlight winning cards
+            this.highlightCards('dealerCards', 'winning');
         } else {
-            this.showStatus('ไม่สามารถวางกองทิ้งได้! ต้องเป็นสีเดียวกันและเพิ่มค่า', 'error');
-            setTimeout(() => this.clearGameStatus(), 2000);
+            // Tie
+            moneyChange = 0;
+            title = '🤝 เสมอ';
+            message = `ทั้งสองฝ่ายได้ ${this.playerHand.handTypeText}`;
+            resultClass = 'tie';
+        }
+
+        // Update money
+        this.saveMoney();
+        this.updateMoneyDisplay();
+
+        // Display result
+        resultTitle.textContent = title;
+        resultMessage.textContent = message;
+        resultMoney.textContent = `${moneyChange >= 0 ? '+' : ''}${this.formatMoney(moneyChange)} บาท`;
+        resultArea.className = `result-area ${resultClass}`;
+        resultArea.style.display = 'block';
+
+        // Show new round button
+        document.getElementById('newRoundBtn').style.display = 'inline-block';
+
+        this.gameState = 'game-over';
+
+        // Check if player is out of money
+        if (this.playerMoney < 1000) {
+            setTimeout(() => {
+                alert('เงินของคุณไม่พอ! กรุณารีเซ็ตเงิน');
+                this.resetMoney();
+            }, 2000);
         }
     }
 
-    renderPiles() {
-        for (let i = 1; i <= 3; i++) {
-            const pileElement = document.getElementById(`pile${i}`);
-            const pile = this.piles[`pile${i}`];
-
-            // Clear existing cards
-            pileElement.innerHTML = '';
-
-            if (pile.length === 0) {
-                pileElement.innerHTML = '<div class="pile-placeholder">+</div>';
-            } else {
-                pile.forEach((card, index) => {
-                    const cardElement = card.createCardElement();
-                    cardElement.style.position = 'relative';
-                    cardElement.style.marginTop = index === 0 ? '0' : '30px';
-
-                    // Add drag event listeners
-                    if (index === pile.length - 1) { // Only top card is draggable
-                        this.addCardDragListeners(cardElement, card);
-                    }
-
-                    pileElement.appendChild(cardElement);
-                });
-            }
-        }
+    highlightCards(containerId, className) {
+        const container = document.getElementById(containerId);
+        const cards = container.querySelectorAll('.card');
+        cards.forEach(card => card.classList.add(className));
     }
 
-    renderFoundations() {
-        for (let suit in this.foundations) {
-            const foundationElement = document.getElementById(`foundation-${suit}`);
-            const foundation = this.foundations[suit];
+    newRound() {
+        // Hide game board, show betting area
+        document.getElementById('gameBoard').style.display = 'none';
+        document.getElementById('bettingArea').style.display = 'block';
 
-            // Clear existing cards
-            const existingCards = foundationElement.querySelectorAll('.card');
-            existingCards.forEach(card => card.remove());
+        // Reset bet input
+        document.getElementById('betAmount').value = 1000;
+        this.updateCurrentBet();
 
-            if (foundation.length > 0) {
-                const topCard = foundation[foundation.length - 1];
-                const cardElement = topCard.createCardElement();
-                cardElement.style.position = 'absolute';
-                cardElement.style.top = '0';
-                cardElement.style.left = '0';
+        // Clear status
+        this.clearStatus();
 
-                foundationElement.appendChild(cardElement);
-            }
-        }
-    }
-
-    addCardDragListeners(cardElement, card) {
-        cardElement.addEventListener('dragstart', (e) => {
-            this.draggedCard = card;
-            this.dragSource = null;
-
-            // Find source pile
-            for (let pileName in this.piles) {
-                const pile = this.piles[pileName];
-                if (pile[pile.length - 1] === card) {
-                    this.dragSource = pile;
-                    break;
-                }
-            }
-
-            cardElement.classList.add('dragging');
-            e.dataTransfer.effectAllowed = 'move';
-        });
-
-        cardElement.addEventListener('dragend', (e) => {
-            cardElement.classList.remove('dragging');
-            this.draggedCard = null;
-        });
-    }
-
-    updateScore() {
-        document.getElementById('score').textContent = this.score;
-    }
-
-    updateMoves() {
-        document.getElementById('moves').textContent = this.moves;
-    }
-
-    updateDeckCount() {
-        document.getElementById('deckCount').textContent = this.deck.count;
-    }
-
-    clearAllPiles() {
-        // Clear piles
-        for (let i = 1; i <= 3; i++) {
-            const pile = document.getElementById(`pile${i}`);
-            pile.innerHTML = '<div class="pile-placeholder">+</div>';
-        }
-
-        // Clear foundations
-        const suits = ['spades', 'hearts', 'clubs', 'diamonds'];
-        const symbols = { spades: '♠', hearts: '♥', clubs: '♣', diamonds: '♦' };
-
-        suits.forEach(suit => {
-            const foundation = document.getElementById(`foundation-${suit}`);
-            foundation.innerHTML = `<div class="foundation-placeholder">${symbols[suit]}</div>`;
-        });
+        this.gameState = 'betting';
     }
 
     showStatus(message, type) {
@@ -395,77 +373,20 @@ class ThreePileGame {
         statusElement.className = `game-status ${type}`;
     }
 
-    clearGameStatus() {
+    clearStatus() {
         const statusElement = document.getElementById('gameStatus');
         statusElement.textContent = '';
         statusElement.className = 'game-status';
     }
 
-    checkWinCondition() {
-        // Win if all cards are in foundations
-        let totalCards = 0;
-        for (let suit in this.foundations) {
-            totalCards += this.foundations[suit].length;
-        }
-
-        if (totalCards === 52) {
-            this.showStatus('🎉 ยินดีด้วย! คุณชนะแล้ว! 🎉', 'win');
-            this.score += 100;
-            this.updateScore();
-        }
-    }
-
-    checkGameState() {
-        // Check if there are any valid moves
-        if (this.deck.isEmpty() && !this.hasValidMoves()) {
-            let totalInFoundations = 0;
-            for (let suit in this.foundations) {
-                totalInFoundations += this.foundations[suit].length;
-            }
-
-            if (totalInFoundations < 52) {
-                this.showStatus('ไม่มีการเคลื่อนที่ที่ถูกต้อง! ลองเกมใหม่', 'error');
-            }
-        }
-    }
-
-    hasValidMoves() {
-        // Check if any card in piles can move to another pile or foundation
-        for (let pileName in this.piles) {
-            const pile = this.piles[pileName];
-            if (pile.length === 0) continue;
-
-            const card = pile[pile.length - 1];
-
-            // Check if can move to another pile
-            for (let targetPileName in this.piles) {
-                if (pileName === targetPileName) continue;
-
-                const targetPile = this.piles[targetPileName];
-                const topCard = targetPile[targetPile.length - 1];
-
-                if (card.canPlaceOn(topCard)) {
-                    return true;
-                }
-            }
-
-            // Check if can move to foundation
-            for (let suit in this.foundations) {
-                const foundation = this.foundations[suit];
-                const topCard = foundation[foundation.length - 1];
-
-                if (card.canPlaceOnFoundation(topCard)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+    sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
     }
 }
 
 // Initialize game when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
-    const game = new ThreePileGame();
-    console.log('Three Pile Card Game initialized!');
+    const game = new PokDengGame();
+    console.log('Pok Deng Game initialized!');
+    console.log('เกมไพ่ 3 กอง (ป๊อกเด้ง) พร้อมเล่นแล้ว!');
 });
