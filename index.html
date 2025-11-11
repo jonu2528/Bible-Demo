@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมไพ่ 3 กอง - Three Pile Card Game</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎴 เกมไพ่ 3 กอง</h1>
+            <div class="game-info">
+                <div class="score-board">
+                    <span>คะแนน: <span id="score">0</span></span>
+                    <span>การเคลื่อนที่: <span id="moves">0</span></span>
+                </div>
+                <button id="newGameBtn" class="btn btn-primary">เกมใหม่</button>
+            </div>
+        </header>
+
+        <main>
+            <!-- พื้นที่เกม -->
+            <div class="game-board">
+                <!-- กองไพ่หลัก (Deck) -->
+                <div class="deck-area">
+                    <div id="deck" class="card-pile deck">
+                        <div class="pile-label">กองไพ่</div>
+                        <div id="deckCards" class="cards-container"></div>
+                        <div class="deck-count"><span id="deckCount">52</span> ใบ</div>
+                    </div>
+                </div>
+
+                <!-- 3 กองไพ่หลัก -->
+                <div class="piles-area">
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กอง 1</div>
+                        <div id="pile1" class="card-pile pile" data-pile="1">
+                            <div class="pile-placeholder">+</div>
+                        </div>
+                    </div>
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กอง 2</div>
+                        <div id="pile2" class="card-pile pile" data-pile="2">
+                            <div class="pile-placeholder">+</div>
+                        </div>
+                    </div>
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กอง 3</div>
+                        <div id="pile3" class="card-pile pile" data-pile="3">
+                            <div class="pile-placeholder">+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- กองทิ้ง (Foundation) -->
+                <div class="foundation-area">
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กองทิ้ง ♠</div>
+                        <div id="foundation-spades" class="card-pile foundation" data-suit="spades">
+                            <div class="foundation-placeholder">♠</div>
+                        </div>
+                    </div>
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กองทิ้ง ♥</div>
+                        <div id="foundation-hearts" class="card-pile foundation" data-suit="hearts">
+                            <div class="foundation-placeholder">♥</div>
+                        </div>
+                    </div>
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กองทิ้ง ♣</div>
+                        <div id="foundation-clubs" class="card-pile foundation" data-suit="clubs">
+                            <div class="foundation-placeholder">♣</div>
+                        </div>
+                    </div>
+                    <div class="pile-wrapper">
+                        <div class="pile-label">กองทิ้ง ♦</div>
+                        <div id="foundation-diamonds" class="card-pile foundation" data-suit="diamonds">
+                            <div class="foundation-placeholder">♦</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ข้อความสถานะเกม -->
+            <div id="gameStatus" class="game-status"></div>
+        </main>
+
+        <footer>
+            <div class="rules">
+                <h3>📋 วิธีเล่น</h3>
+                <ul>
+                    <li>คลิกกองไพ่เพื่อแจกไพ่ไปยัง 3 กอง</li>
+                    <li>เรียงไพ่จาก A ถึง K ในกองทิ้งตามสีไพ่</li>
+                    <li>ย้ายไพ่ระหว่างกองได้ (ต้องเป็นสีสลับและลดค่า)</li>
+                    <li>ชนะเกมเมื่อย้ายไพ่ทั้งหมดไปกองทิ้งได้</li>
+                </ul>
+            </div>
+        </footer>
+    </div>
+
+    <script src="js/deck.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>
